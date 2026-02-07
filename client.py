@@ -12,7 +12,7 @@ load_dotenv()  # load environment variables from .env
 
 
 class MCPClient:
-    def __init__(self, offline: bool = False):
+    def __init__(self, offline: bool = False, model: str = "claude-sonnet-4-20250514"):
         # Initialize session and client objects
         self.session: Optional[ClientSession] = None
         self.exit_stack = AsyncExitStack()
@@ -20,6 +20,8 @@ class MCPClient:
         self.stdio = None
         self.write = None
         self.offline = offline
+        self.model = model
+        self.tools = []
 
     async def connect_to_server(self, server_script_path: str):
         """Connect to an MCP server
@@ -51,11 +53,13 @@ class MCPClient:
 
         # List available tools
         response = await self.session.list_tools()
-        tools = response.tools
-        print("\nConnected to server with tools:", [tool.name for tool in tools])
+        self.tools = response.tools
+        print("\nConnected to server with tools:", [tool.name for tool in self.tools])
 
     async def process_query(self, query: str) -> str:
         """Process a query using Claude and available tools."""
+        if query.strip().lower() == "help":
+            return await self._format_tools()
         if self.offline:
             return await self._process_query_offline(query)
 
@@ -66,20 +70,23 @@ class MCPClient:
             }
         ]
 
-        response = await self.session.list_tools()
+        if not self.tools:
+            response = await self.session.list_tools()
+            self.tools = response.tools
+
         available_tools = [
             {
                 "name": tool.name,
                 "description": tool.description,
                 "input_schema": tool.inputSchema,
             }
-            for tool in response.tools
+            for tool in self.tools
         ]
 
         # Initial Claude API call
         try:
             response = self.anthropic.messages.create(
-                model="claude-sonnet-4-20250514",
+                model=self.model,
                 max_tokens=1000,
                 messages=messages,
                 tools=available_tools,
@@ -131,7 +138,7 @@ class MCPClient:
 
                 # Get next response from Claude
                 response = self.anthropic.messages.create(
-                    model="claude-sonnet-4-20250514",
+                    model=self.model,
                     max_tokens=1000,
                     messages=messages,
                     tools=available_tools,
@@ -140,6 +147,20 @@ class MCPClient:
                 final_text.append(response.content[0].text)
 
         return "\n".join(final_text)
+
+    async def _format_tools(self) -> str:
+        import json
+
+        if not self.tools:
+            response = await self.session.list_tools()
+            self.tools = response.tools
+
+        lines = ["Available tools:"]
+        for tool in self.tools:
+            schema = json.dumps(tool.inputSchema, indent=2, sort_keys=True)
+            lines.append(f"- {tool.name}: {tool.description or ''}")
+            lines.append(schema)
+        return "\n".join(lines)
 
     async def _process_query_offline(self, query: str) -> str:
         """Call tools directly without Anthropic.
@@ -151,6 +172,8 @@ class MCPClient:
         query = query.strip()
         if not query:
             return "Empty query."
+        if query.lower() == "help":
+            return await self._format_tools()
 
         try:
             tool_name, raw_args = query.split(" ", 1)
@@ -175,17 +198,39 @@ class MCPClient:
                     tool_args[key] = value
 
         result = await self.session.call_tool(tool_name, tool_args)
-        return f"{tool_name} -> {result.content}"
+        return f"{tool_name} -> {self._format_tool_result(result.content)}"
+
+    def _format_tool_result(self, content) -> str:
+        import json
+
+        if content is None:
+            return ""
+        if isinstance(content, list):
+            parts = []
+            for item in content:
+                text = getattr(item, "text", None)
+                if text is None:
+                    parts.append(str(item))
+                    continue
+                try:
+                    parsed = json.loads(text)
+                    parts.append(json.dumps(parsed, indent=2, sort_keys=True))
+                except Exception:
+                    parts.append(text)
+            return "\n".join(parts)
+        return str(content)
 
     async def chat_loop(self):
         """Run an interactive chat loop"""
         print("\nMCP Client Started!")
         print("Type your queries or 'quit' to exit.")
+        print("Type 'help' to list tools.")
 
         while True:
             try:
                 query = input("\nQuery: ").strip()
-
+                if not query:
+                    continue
                 if query.lower() == 'quit':
                     break
 
@@ -204,18 +249,31 @@ async def main():
     import sys
 
     if len(sys.argv) < 2:
-        print("Usage: python client.py <path_to_server_script> [--offline]")
+        print("Usage: python client.py <path_to_server_script> [--offline] [--model MODEL]")
         sys.exit(1)
 
     offline = "--offline" in sys.argv
+    model = "claude-sonnet-4-20250514"
+    if "--model" in sys.argv:
+        try:
+            model = sys.argv[sys.argv.index("--model") + 1]
+        except Exception:
+            print("Usage: python client.py <path_to_server_script> [--offline] [--model MODEL]")
+            sys.exit(1)
+
     server_path = next(
-        (arg for arg in sys.argv[1:] if arg != "--offline"), None
+        (
+            arg
+            for arg in sys.argv[1:]
+            if arg not in {"--offline", "--model", model}
+        ),
+        None,
     )
     if not server_path:
-        print("Usage: python client.py <path_to_server_script> [--offline]")
+        print("Usage: python client.py <path_to_server_script> [--offline] [--model MODEL]")
         sys.exit(1)
 
-    client = MCPClient(offline=offline)
+    client = MCPClient(offline=offline, model=model)
     try:
         await client.connect_to_server(server_path)
         await client.chat_loop()
