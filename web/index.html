@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MCP Web Client</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="bg-orb orb-1"></div>
+    <div class="bg-orb orb-2"></div>
+    <div class="bg-orb orb-3"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">MCP</div>
+        <div class="brand-text">
+          <div class="brand-title">Web Client</div>
+          <div class="brand-subtitle">Chat + Tools</div>
+        </div>
+      </div>
+      <div class="status" id="status">Disconnected</div>
+    </header>
+
+    <main class="layout">
+      <section class="panel chat-panel">
+        <div class="panel-header">
+          <div class="panel-title">Conversation</div>
+          <button class="ghost" id="clearChat">Clear</button>
+        </div>
+        <div class="chat" id="chat"></div>
+        <div class="composer">
+          <textarea
+            id="input"
+            placeholder="Ask something..."
+            rows="2"
+          ></textarea>
+          <button id="send" class="primary">Send</button>
+        </div>
+      </section>
+
+      <aside class="panel side-panel">
+        <div class="panel-header">
+          <div class="panel-title">Connection</div>
+        </div>
+        <div class="form">
+          <label>
+            Server Script Path
+            <input
+              id="serverPath"
+              type="text"
+              placeholder="/Users/you/weather.py"
+            />
+          </label>
+          <label>
+            Model
+            <input
+              id="model"
+              type="text"
+              value="claude-sonnet-4-20250514"
+            />
+          </label>
+          <label class="checkbox">
+            <input id="offline" type="checkbox" />
+            Offline mode (skip Claude)
+          </label>
+          <div class="actions">
+            <button id="connect" class="primary">Connect</button>
+            <button id="disconnect" class="ghost">Disconnect</button>
+          </div>
+        </div>
+
+        <div class="panel-header">
+          <div class="panel-title">Tools</div>
+        </div>
+        <div class="tools" id="tools"></div>
+
+        <div class="panel-header">
+          <div class="panel-title">Automation</div>
+        </div>
+        <div class="form">
+          <label>
+            Repo Path
+            <input
+              id="repoPath"
+              type="text"
+              value="/Users/ashutoshkumarsingh/MCP Clieny/demo-app"
+            />
+          </label>
+          <label>
+            Branch
+            <input id="branchName" type="text" value="fix/auto-pr" />
+          </label>
+          <label>
+            Commit Message
+            <input id="commitMessage" type="text" value="Fix: automated changes" />
+          </label>
+          <label>
+            PR Title
+            <input id="prTitle" type="text" value="Fix: automated changes" />
+          </label>
+          <label>
+            PR Body
+            <textarea id="prBody" rows="3"></textarea>
+          </label>
+          <label>
+            Check Commands (one per line)
+            <textarea id="checkCommands" rows="3">npm run lint\nnpm run typecheck</textarea>
+          </label>
+          <label>
+            Fix Instructions (optional)
+            <textarea id="fixInstructions" rows="2"></textarea>
+          </label>
+          <div class="actions">
+            <button id="autoPr" class="primary">Auto PR</button>
+          </div>
+          <div class="hint">
+            Requires GITHUB_TOKEN in your environment. If offline mode is on,
+            auto-fix will be skipped and checks must pass.
+          </div>
+        </div>
+
+        <div class="panel-header">
+          <div class="panel-title">Activity</div>
+        </div>
+        <div class="logs" id="logs"></div>
+      </aside>
+    </main>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

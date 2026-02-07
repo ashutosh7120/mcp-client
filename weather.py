@@ -87,7 +87,7 @@ def get_weather(location: str, units: str = "metric") -> dict:
             "longitude": lon,
         },
         "current": current,
-        "units": {
+        "units": { 
             "temperature": temp_unit,
             "wind_speed": wind_unit,
         },
